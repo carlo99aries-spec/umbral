@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Avatar } from "./Avatar";
-import { ratePostAction } from "@/lib/actions";
+import { ratePostAction, togglePostStarAction } from "@/lib/actions";
+import { PostCommentForm } from "./PostCommentForm";
+import { ShareButton } from "./ShareButton";
 import { timeAgo } from "@/lib/format";
 import type { FeedPost } from "@/lib/feed";
 
@@ -12,16 +14,18 @@ import type { FeedPost } from "@/lib/feed";
 export function PostCard({
   post,
   canRate,
+  canComment,
   isAuthor = false,
 }: {
   post: FeedPost;
   canRate: boolean;
+  canComment: boolean;
   isAuthor?: boolean;
 }) {
   const mine = post.myStars ?? 0;
 
   return (
-    <article className="panel overflow-hidden">
+    <article id={`post-${post.id}`} className="panel overflow-hidden">
       <div className="flex items-center gap-3 px-4 pt-4">
         <Link href={`/u/${post.author.handle}`} className="shrink-0">
           <Avatar name={post.author.displayName} hue={post.author.avatarHue} size={42} />
@@ -79,8 +83,15 @@ export function PostCard({
 
       <div className="flex items-center justify-between px-3 pb-3 pt-2">
         {canRate ? (
-          <form action={ratePostAction} className="flex items-center">
+          <form
+            action={ratePostAction}
+            aria-label="Valorar la publicación"
+            className="flex items-center"
+          >
             <input type="hidden" name="postId" value={post.id} />
+            <span className="mr-1 text-[10px] font-extrabold uppercase tracking-wide text-[#a49db8]">
+              Puntuar
+            </span>
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
@@ -108,6 +119,74 @@ export function PostCard({
           {post.avgStars !== null ? `${post.avgStars.toFixed(1)} · ${post.ratingCount}` : "sin votos"}
         </span>
       </div>
+
+      <div className="flex items-center gap-2 border-t border-[#f3eef6] px-4 py-3">
+        {canRate ? (
+          <form action={togglePostStarAction}>
+            <input type="hidden" name="postId" value={post.id} />
+            <button
+              type="submit"
+              aria-pressed={post.isStarred}
+              aria-label={
+                post.isStarred
+                  ? `Quitar estrella. ${post.starCount} estrellas`
+                  : `Dar estrella. ${post.starCount} estrellas`
+              }
+              className={`rounded-full px-3 py-2 text-sm font-extrabold transition ${
+                post.isStarred
+                  ? "bg-[#fbe3a6] text-[#7a5715]"
+                  : "text-[#6b6480] hover:bg-[#faf7fb]"
+              }`}
+            >
+              {post.isStarred ? "★ Te gusta" : "☆ Dar estrella"}{" "}
+              <span className="tabular-nums">({post.starCount})</span>
+            </button>
+          </form>
+        ) : isAuthor ? (
+          <span className="px-3 py-2 text-xs font-semibold text-[#a49db8]">Tu publicación</span>
+        ) : (
+          <Link href="/login" className="px-3 py-2 text-xs font-semibold text-[#6b6480]">
+            Entra para reaccionar
+          </Link>
+        )}
+
+        <a
+          href={`#comments-${post.id}`}
+          className="rounded-full px-3 py-2 text-sm font-bold text-[#6b6480] hover:bg-[#faf7fb]"
+        >
+          Comentarios {post.comments.length}
+        </a>
+
+        <ShareButton postId={post.id} handle={post.author.handle} caption={post.caption} />
+      </div>
+
+      <section id={`comments-${post.id}`} className="border-t border-[#f3eef6] px-4 py-3">
+        {post.comments.length > 0 && (
+          <ul className="mb-3 space-y-3">
+            {post.comments.map((comment) => (
+              <li key={comment.id} className="text-sm">
+                <Link
+                  href={`/u/${comment.author.handle}`}
+                  className="font-extrabold text-[#3b3550] hover:underline"
+                >
+                  {comment.author.displayName}
+                </Link>
+                <span className="ml-2 whitespace-pre-wrap text-[#6b6480]"> {comment.body}</span>
+                <span className="ml-2 text-[10px] text-[#a49db8]">
+                  {timeAgo(comment.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {canComment ? (
+          <PostCommentForm postId={post.id} />
+        ) : (
+          <Link href="/login" className="text-xs font-semibold text-[#6b6480] hover:underline">
+            Entra para comentar
+          </Link>
+        )}
+      </section>
     </article>
   );
 }

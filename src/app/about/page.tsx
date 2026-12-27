@@ -12,20 +12,23 @@ export default function AboutPage() {
           Proyecto experimental
         </p>
         <h1 className="mt-2 text-2xl font-extrabold leading-tight text-[#3b3550]">
-          Una crítica que se puede usar
+          Reputación nacida de experiencias reales
         </h1>
         <div className="mt-4 space-y-3 text-sm leading-relaxed text-[#6b6480]">
           <p>
-            Umbral nace de un episodio de <em>Black Mirror</em> donde el afecto se vuelve
-            transaccional: todos califican a todos, y el número decide quién puede entrar a dónde.
+            Umbral parte de situaciones cotidianas: compras, servicios y colaboraciones. Después de
+            una interacción, las personas involucradas pueden calificarse mutuamente y construir
+            una reputación visible para la comunidad.
           </p>
           <p>
-            Construimos ese mecanismo de verdad, con el código abierto y la fórmula visible, porque
-            una crítica que no se puede tocar se discute en abstracto y no convence a nadie.
+            La idea toma inspiración de <em>Nosedive</em>, de <em>Black Mirror</em>, para preguntar
+            qué ocurre cuando convertimos la confianza social en una cifra. El perfil también deja
+            espacio para publicaciones: la reputación no reemplaza la voz de cada persona.
           </p>
           <p>
-            No es un servicio de crédito social. No vende datos. No pretende evaluar personas reales
-            más allá de este experimento.
+            El código y la fórmula son abiertos para que la comunidad pueda cuestionar cómo se
+            calcula esa cifra. Las calificaciones de publicaciones se mantienen separadas de la
+            reputación de las interacciones.
           </p>
         </div>
       </section>
@@ -33,7 +36,8 @@ export default function AboutPage() {
       <section className="panel p-6">
         <h2 className="text-sm font-extrabold text-[#3b3550]">La escalera</h2>
         <p className="mt-1 text-xs text-[#a49db8]">
-          Los niveles no son insignias: son puertas.
+          Los niveles muestran cómo una cifra puede convertirse en una barrera: una tensión del
+          experimento, no el propósito de la reputación.
         </p>
         <div className="mt-4 space-y-2">
           {TIERS.map((tier) => (
@@ -58,8 +62,8 @@ export default function AboutPage() {
         <div className="mt-3 space-y-3 text-sm leading-relaxed text-[#6b6480]">
           <p>
             <strong className="text-[#3b3550]">Reputación</strong> viene solo de interacciones
-            verificadas: alguien te da un código de un solo uso y te califica 1 a 5. Pesa distinto
-            según quién califique y caduca con el tiempo.
+            registradas con un código de un solo uso. Las personas se califican de 1 a 5; el peso
+            depende de quién califique y disminuye con el tiempo.
           </p>
           <p>
             <strong className="text-[#3b3550]">Aura de contenido</strong> es lo que la gente opina

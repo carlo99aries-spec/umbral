@@ -289,7 +289,7 @@ export async function ratePostAction(formData: FormData): Promise<void> {
 
   const post = await prisma.post.findUnique({
     where: { id: postId },
-    select: { authorId: true },
+    select: { authorId: true, author: { select: { handle: true } } },
   });
   if (!post) return;
   if (post.authorId === user.id) return; // no self-stars
@@ -301,6 +301,76 @@ export async function ratePostAction(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/");
+  revalidatePath(`/u/${post.author.handle}`);
+}
+
+/** Toggle a star reaction on a post. It does not affect reputation or aura. */
+export async function togglePostStarAction(formData: FormData): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const postId = String(formData.get("postId") ?? "");
+  const post = await prisma.post.findUnique({
+    where: { id: postId },
+    select: { authorId: true, author: { select: { handle: true } } },
+  });
+  if (!post) throw new Error("Publicación no encontrada");
+  if (post.authorId === user.id) throw new Error("No puedes dar estrella a tu propia publicación");
+
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.postLike.findUnique({
+      where: { postId_userId: { postId, userId: user.id } },
+    });
+
+    if (existing) {
+      await tx.postLike.delete({ where: { id: existing.id } });
+    } else {
+      await tx.postLike.create({ data: { postId, userId: user.id } });
+    }
+  });
+
+  revalidatePath("/");
+  revalidatePath(`/u/${post.author.handle}`);
+}
+
+export async function createPostCommentAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const parsed = z
+    .object({
+      postId: z.string().min(1),
+      body: z.string().trim().min(1, "Escribe un comentario").max(500, "Máximo 500 caracteres"),
+    })
+    .safeParse({
+      postId: formData.get("postId"),
+      body: formData.get("body"),
+    });
+
+  if (!parsed.success) {
+    return { error: parsed.error.errors[0]?.message ?? "Comentario inválido" };
+  }
+
+  const post = await prisma.post.findUnique({
+    where: { id: parsed.data.postId },
+    select: { author: { select: { handle: true } } },
+  });
+  if (!post) return { error: "Publicación no encontrada" };
+
+  await prisma.postComment.create({
+    data: {
+      postId: parsed.data.postId,
+      userId: user.id,
+      body: parsed.data.body,
+    },
+  });
+
+  revalidatePath("/");
+  revalidatePath(`/u/${post.author.handle}`);
+  return { success: "Comentario publicado" };
 }
 
 /** Publish a post. Text required; image URL optional (no upload pipeline yet). */

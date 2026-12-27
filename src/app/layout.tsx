@@ -10,7 +10,7 @@ import { BottomNav } from "@/components/BottomNav";
 export const metadata: Metadata = {
   title: "Umbral — la red de la reputación",
   description:
-    "Cada interacción termina en una calificación. Tu promedio ponderado decide a dónde puedes entrar. Proyecto open source inspirado en «Caída en picado».",
+    "Una reputación construida con calificaciones mutuas después de experiencias reales. Comparte publicaciones en tu perfil.",
   applicationName: "Umbral",
   appleWebApp: { capable: true, title: "Umbral", statusBarStyle: "default" },
   formatDetection: { telephone: false },

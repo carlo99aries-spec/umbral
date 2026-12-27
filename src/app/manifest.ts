@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Umbral — red de reputación",
     short_name: "Umbral",
     description:
-      "Cada interacción termina en una calificación. Tu promedio ponderado decide a dónde puedes entrar.",
+      "Construye reputación con calificaciones mutuas y comparte publicaciones en tu perfil.",
     start_url: "/",
     scope: "/",
     display: "standalone",

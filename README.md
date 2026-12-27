@@ -8,7 +8,7 @@ Inspired by *Nosedive* (*Black Mirror*, S3E1). It is not a tribute. It is a work
 
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-15-black)](https://nextjs.org)
-[![Tests](https://img.shields.io/badge/tests-28%20passing-brightgreen)](./tests)
+[![Tests](https://img.shields.io/badge/tests-32%20passing-brightgreen)](./tests)
 
 ---
 
@@ -64,12 +64,14 @@ No code, no rating. You cannot be rated by someone you never met — at least no
 
 - Email + password auth with server-side sessions (bcrypt, httpOnly cookie)
 - Public profiles with computed score, tier, confidence and next-tier progress
+- Profile posts with one-tap star reactions, comments and shareable links
+- Post reactions and comments are separate from a person's reputation score
 - Interaction-code rating flow with single-use/expiry enforcement
 - Anonymised rating history with per-vote weight and reciprocity flags
 - Tier-gated daily code allowances
 - Reporting flow for harassment, impersonation and rating manipulation
 - Read-only public API: `GET /api/v1/score/:handle`
-- 28 unit tests covering the reputation engine
+- 32 unit tests covering the reputation engine
 
 ## Quick start
 
@@ -95,9 +97,10 @@ npm run build     # production build
 ## Architecture
 
 ```
-prisma/schema.prisma        User, Session, Rating, InteractionToken, Report
+prisma/schema.prisma        User, Session, Rating, InteractionToken, Report, Post, PostLike, PostComment
 src/lib/reputation.ts       ★ the engine — pure functions, no I/O, fully tested
 src/lib/profile.ts          loads a profile and computes its score on read
+src/lib/feed.ts             loads posts, reactions, and comments for the feed/profile
 src/lib/actions.ts          server actions: signup, login, rate, codes, reports
 src/app/u/[handle]          public profile
 src/app/rate/[code]         rating flow
@@ -161,7 +164,7 @@ Read [`ETHICS.md`](./ETHICS.md). Short version: this is a critique, not a produc
 
 ## Estado (ES)
 
-Umbral es una red social experimental de reputación ponderada: cada interacción real termina en una calificación de 1 a 5, y tu promedio —ajustado por quién te califica y por cuándo— decide a qué puertas puedes entrar.
+Umbral es una red social experimental: después de una compra, un servicio o una colaboración, las personas involucradas pueden calificarse mutuamente de 1 a 5. Con el tiempo, esas experiencias construyen una reputación visible en el perfil, junto con las publicaciones de cada persona.
 
 Es software libre, crítico de sí mismo y auditable. El motor de reputación vive en `src/lib/reputation.ts`, tiene 28 pruebas y no cambia sin un commit público.
 

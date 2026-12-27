@@ -7,7 +7,9 @@ import { Avatar } from "@/components/Avatar";
 import { ScoreRing } from "@/components/ScoreRing";
 import { TierBadge } from "@/components/TierBadge";
 import { ReportForm } from "@/components/ReportForm";
+import { PostCard } from "@/components/PostCard";
 import { stars, timeAgo } from "@/lib/format";
+import { loadFeed } from "@/lib/feed";
 
 export async function generateMetadata({
   params,
@@ -33,6 +35,7 @@ export default async function ProfilePage({
 
   const me = await getCurrentUser();
   const isMe = me?.id === profile.user.id;
+  const posts = await loadFeed(me?.id ?? null, { authorId: profile.user.id });
   const { user, score, tier, progress, ratings, aura, auraCount } = profile;
 
   const gateScore = progress?.next.minScore ?? 5;
@@ -63,11 +66,46 @@ export default async function ProfilePage({
         )}
       </section>
 
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between px-1">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#a49db8]">
+            Publicaciones
+          </h2>
+          <span className="text-xs font-semibold text-[#a49db8]">
+            {posts.length} {posts.length === 1 ? "publicación" : "publicaciones"}
+          </span>
+        </div>
+        {posts.length > 0 ? (
+          posts.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              canRate={Boolean(me) && me!.id !== post.author.id}
+              canComment={Boolean(me)}
+              isAuthor={Boolean(me) && me!.id === post.author.id}
+            />
+          ))
+        ) : (
+          <div className="panel p-5 text-center">
+            <p className="text-sm text-[#6b6480]">
+              {isMe ? "Aún no compartes publicaciones." : "Aún no hay publicaciones."}
+            </p>
+            {isMe && (
+              <Link href="/" className="btn-primary mt-3 inline-block px-5 py-2.5 text-sm">
+                Compartir algo
+              </Link>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* ------------------------------------------------- puntaje y meta */}
       <section className="panel px-5 pb-5 pt-6">
         <div className="flex flex-col items-center">
           <ScoreRing score={score.score} />
-          <p className="mt-2 text-center text-sm font-semibold text-[#6b6480]">{tier.blurb}</p>
+          <p className="mt-2 text-center text-sm font-semibold text-[#6b6480]">
+            {tier.blurb} · reputación de interacciones registradas
+          </p>
         </div>
 
         {progress ? (

@@ -17,7 +17,7 @@ export default async function FeedPage() {
               name="caption"
               rows={2}
               maxLength={280}
-              placeholder="¿Qué estás viviendo hoy?"
+              placeholder="¿Qué quieres compartir hoy?"
               className="field resize-none"
             />
             <div className="flex items-center gap-2">
@@ -35,10 +35,12 @@ export default async function FeedPage() {
         </section>
       ) : (
         <section className="panel p-5 text-center">
-          <h1 className="text-xl font-extrabold text-[#3b3550]">Todos te califican. Siempre.</h1>
+          <h1 className="text-xl font-extrabold text-[#3b3550]">
+            Una reputación que se construye entre personas.
+          </h1>
           <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-[#6b6480]">
-            Cada interacción termina en una calificación. Tu promedio ponderado decide a dónde
-            puedes entrar.
+            Después de una compra, un servicio o una colaboración, las personas pueden calificarse
+            mutuamente. Comparte también tus publicaciones en tu perfil.
           </p>
           <div className="mt-4 flex justify-center gap-2">
             <Link href="/signup" className="btn-primary px-5 py-2.5 text-sm">
@@ -63,6 +65,7 @@ export default async function FeedPage() {
             key={post.id}
             post={post}
             canRate={Boolean(me) && me!.id !== post.author.id}
+            canComment={Boolean(me)}
             isAuthor={Boolean(me) && me!.id === post.author.id}
           />
         ))

@@ -23,6 +23,14 @@ export interface FeedPost {
   ratingCount: number;
   /** Stars this viewer already gave, if any. */
   myStars: number | null;
+  starCount: number;
+  isStarred: boolean;
+  comments: Array<{
+    id: string;
+    body: string;
+    createdAt: Date;
+    author: Pick<FeedAuthor, "handle" | "displayName" | "avatarHue">;
+  }>;
 }
 
 /**
@@ -33,11 +41,28 @@ export interface FeedPost {
  * interactions. One profile lookup per distinct author — cheap at this scale,
  * and the obvious thing to cache if the feed grows.
  */
-export async function loadFeed(viewerId: string | null, take = 20): Promise<FeedPost[]> {
+export async function loadFeed(
+  viewerId: string | null,
+  options: { take?: number; authorId?: string } = {},
+): Promise<FeedPost[]> {
+  const { take = 20, authorId } = options;
   const posts = await prisma.post.findMany({
+    where: authorId ? { authorId } : undefined,
     orderBy: { createdAt: "desc" },
     take,
-    include: { author: true, ratings: true },
+    include: {
+      author: true,
+      ratings: true,
+      likes: true,
+      comments: {
+        orderBy: { createdAt: "asc" },
+        include: {
+          user: {
+            select: { handle: true, displayName: true, avatarHue: true },
+          },
+        },
+      },
+    },
   });
 
   const authors = new Map<string, FeedAuthor>();
@@ -77,6 +102,14 @@ export async function loadFeed(viewerId: string | null, take = 20): Promise<Feed
       avgStars: count > 0 ? Math.round((sum / count) * 10) / 10 : null,
       ratingCount: count,
       myStars: mine?.stars ?? null,
+      starCount: post.likes.length,
+      isStarred: viewerId ? post.likes.some((like) => like.userId === viewerId) : false,
+      comments: post.comments.map((comment) => ({
+        id: comment.id,
+        body: comment.body,
+        createdAt: comment.createdAt,
+        author: comment.user,
+      })),
     };
   });
 }

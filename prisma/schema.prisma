@@ -33,6 +33,8 @@ model User {
   reportsAgainst  Report[]           @relation("ReportsAgainst")
   posts           Post[]             @relation("Posts")
   postRatings     PostRating[]       @relation("PostRatingsGiven")
+  postLikes       PostLike[]         @relation("PostLikesGiven")
+  postComments    PostComment[]      @relation("PostCommentsGiven")
 
   @@index([handle])
 }
@@ -117,6 +119,8 @@ model Post {
 
   author  User         @relation("Posts", fields: [authorId], references: [id], onDelete: Cascade)
   ratings PostRating[]
+  likes   PostLike[]
+  comments PostComment[]
 
   @@index([createdAt])
   @@index([authorId])
@@ -134,4 +138,30 @@ model PostRating {
 
   @@unique([postId, raterId])
   @@index([postId])
+}
+
+model PostLike {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation("PostLikesGiven", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+}
+
+model PostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  body      String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation("PostCommentsGiven", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
 }
