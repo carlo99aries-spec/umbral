@@ -7,6 +7,7 @@ export interface FeedAuthor {
   handle: string;
   displayName: string;
   avatarHue: number;
+  avatarUrl: string | null;
   score: number;
   tier: Tier;
 }
@@ -15,6 +16,7 @@ export interface FeedPost {
   id: string;
   caption: string;
   imageUrl: string | null;
+  videoUrl: string | null;
   hue: number;
   createdAt: Date;
   author: FeedAuthor;
@@ -23,8 +25,16 @@ export interface FeedPost {
   ratingCount: number;
   /** Stars this viewer already gave, if any. */
   myStars: number | null;
-  starCount: number;
-  isStarred: boolean;
+  place: {
+    id: string;
+    name: string;
+    displayName: string;
+    latitude: number;
+    longitude: number;
+    avgStars: number | null;
+    ratingCount: number;
+    myStars: number | null;
+  } | null;
   comments: Array<{
     id: string;
     body: string;
@@ -53,7 +63,6 @@ export async function loadFeed(
     include: {
       author: true,
       ratings: true,
-      likes: true,
       comments: {
         orderBy: { createdAt: "asc" },
         include: {
@@ -62,6 +71,7 @@ export async function loadFeed(
           },
         },
       },
+      place: { include: { ratings: true } },
     },
   });
 
@@ -77,6 +87,7 @@ export async function loadFeed(
       handle: post.author.handle,
       displayName: post.author.displayName,
       avatarHue: post.author.avatarHue,
+      avatarUrl: post.author.avatarUrl,
       score: profile?.score.score ?? 3.5,
       tier:
         profile?.tier ??
@@ -91,19 +102,38 @@ export async function loadFeed(
     const count = post.ratings.length;
     const sum = post.ratings.reduce((acc, r) => acc + r.stars, 0);
     const mine = viewerId ? post.ratings.find((r) => r.raterId === viewerId) : undefined;
+    const placeRatingCount = post.place?.ratings.length ?? 0;
+    const placeRatingSum = post.place?.ratings.reduce((acc, rating) => acc + rating.stars, 0) ?? 0;
+    const myPlaceRating = viewerId
+      ? post.place?.ratings.find((rating) => rating.raterId === viewerId)
+      : undefined;
 
     return {
       id: post.id,
       caption: post.caption,
       imageUrl: post.imageUrl,
+      videoUrl: post.videoUrl,
       hue: post.hue,
       createdAt: post.createdAt,
       author: authors.get(post.authorId)!,
       avgStars: count > 0 ? Math.round((sum / count) * 10) / 10 : null,
       ratingCount: count,
       myStars: mine?.stars ?? null,
-      starCount: post.likes.length,
-      isStarred: viewerId ? post.likes.some((like) => like.userId === viewerId) : false,
+      place: post.place
+        ? {
+            id: post.place.id,
+            name: post.place.name,
+            displayName: post.place.displayName,
+            latitude: post.place.latitude,
+            longitude: post.place.longitude,
+            avgStars:
+              placeRatingCount > 0
+                ? Math.round((placeRatingSum / placeRatingCount) * 10) / 10
+                : null,
+            ratingCount: placeRatingCount,
+            myStars: myPlaceRating?.stars ?? null,
+          }
+        : null,
       comments: post.comments.map((comment) => ({
         id: comment.id,
         body: comment.body,

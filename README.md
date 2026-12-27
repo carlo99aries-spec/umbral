@@ -64,8 +64,9 @@ No code, no rating. You cannot be rated by someone you never met — at least no
 
 - Email + password auth with server-side sessions (bcrypt, httpOnly cookie)
 - Public profiles with computed score, tier, confidence and next-tier progress
-- Profile posts with one-tap star reactions, comments and shareable links
-- Post reactions and comments are separate from a person's reputation score
+- Profile posts with 1–5 star ratings, comments and shareable links
+- Image/video posts and location check-ins with a separate place rating average
+- Post and place ratings are separate from a person's reputation score
 - Interaction-code rating flow with single-use/expiry enforcement
 - Anonymised rating history with per-vote weight and reciprocity flags
 - Tier-gated daily code allowances
@@ -87,6 +88,8 @@ npm run dev
 
 Open <http://localhost:3000>. Demo accounts are seeded with password `umbral-demo`
 (`@lacie`, `@naomi`, `@chester`, `@ryan`, `@susan`, `@greg`, `@karen`, `@paul`).
+Local media uploads, including profile and cover images, are for development only; use persistent object storage before deploying.
+Place search uses OpenStreetMap/Nominatim and observes its public-service rate limit.
 
 ```bash
 npm test          # reputation engine
@@ -97,10 +100,10 @@ npm run build     # production build
 ## Architecture
 
 ```
-prisma/schema.prisma        User, Session, Rating, InteractionToken, Report, Post, PostLike, PostComment
+prisma/schema.prisma        User, Session, Rating, InteractionToken, Report, Post, Place and their ratings/comments
 src/lib/reputation.ts       ★ the engine — pure functions, no I/O, fully tested
 src/lib/profile.ts          loads a profile and computes its score on read
-src/lib/feed.ts             loads posts, reactions, and comments for the feed/profile
+src/lib/feed.ts             loads posts, place scores, and comments for the feed/profile
 src/lib/actions.ts          server actions: signup, login, rate, codes, reports
 src/app/u/[handle]          public profile
 src/app/rate/[code]         rating flow

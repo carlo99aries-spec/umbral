@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { loadFeed } from "@/lib/feed";
 import { PostCard } from "@/components/PostCard";
-import { createPostAction } from "@/lib/actions";
+import { PostComposer } from "@/components/PostComposer";
 
 export default async function FeedPage() {
   const me = await getCurrentUser();
@@ -12,26 +12,7 @@ export default async function FeedPage() {
     <div className="space-y-4">
       {me ? (
         <section className="panel p-4">
-          <form action={createPostAction} className="space-y-3">
-            <textarea
-              name="caption"
-              rows={2}
-              maxLength={280}
-              placeholder="¿Qué quieres compartir hoy?"
-              className="field resize-none"
-            />
-            <div className="flex items-center gap-2">
-              <input
-                name="imageUrl"
-                type="url"
-                placeholder="Enlace a una imagen (opcional)"
-                className="field flex-1 text-xs"
-              />
-              <button type="submit" className="btn-primary shrink-0 px-5 py-2.5 text-sm">
-                Publicar
-              </button>
-            </div>
-          </form>
+          <PostComposer />
         </section>
       ) : (
         <section className="panel p-5 text-center">

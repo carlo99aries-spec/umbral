@@ -1,16 +1,12 @@
 import Link from "next/link";
 import { Avatar } from "./Avatar";
-import { ratePostAction, togglePostStarAction } from "@/lib/actions";
 import { PostCommentForm } from "./PostCommentForm";
+import { PostRatingForm } from "./PostRatingForm";
+import { PlaceRatingForm } from "./PlaceRatingForm";
 import { ShareButton } from "./ShareButton";
 import { timeAgo } from "@/lib/format";
 import type { FeedPost } from "@/lib/feed";
 
-/**
- * A feed card: author + their reputation, the image, the caption, and five
- * stars. The stars are content feedback — they never enter the author's
- * reputation number shown in the pill.
- */
 export function PostCard({
   post,
   canRate,
@@ -22,13 +18,16 @@ export function PostCard({
   canComment: boolean;
   isAuthor?: boolean;
 }) {
-  const mine = post.myStars ?? 0;
-
   return (
     <article id={`post-${post.id}`} className="panel overflow-hidden">
       <div className="flex items-center gap-3 px-4 pt-4">
         <Link href={`/u/${post.author.handle}`} className="shrink-0">
-          <Avatar name={post.author.displayName} hue={post.author.avatarHue} size={42} />
+          <Avatar
+            name={post.author.displayName}
+            hue={post.author.avatarHue}
+            imageUrl={post.author.avatarUrl}
+            size={42}
+          />
         </Link>
 
         <div className="min-w-0 flex-1">
@@ -60,12 +59,20 @@ export function PostCard({
             background: `linear-gradient(135deg, hsl(${post.hue} 70% 88%), hsl(${(post.hue + 50) % 360} 62% 82%))`,
           }}
         >
-          {post.imageUrl ? (
+          {post.videoUrl ? (
+            <video
+              src={post.videoUrl}
+              controls
+              playsInline
+              preload="metadata"
+              className="h-full w-full object-contain"
+            />
+          ) : post.imageUrl ? (
             // Remote images are user-supplied; keep them plain and contained.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={post.imageUrl}
-              alt=""
+              alt={post.caption || "Imagen de la publicación"}
               className="h-full w-full object-cover"
               loading="lazy"
             />
@@ -81,75 +88,82 @@ export function PostCard({
         <p className="px-4 pt-3 text-[14px] leading-relaxed text-[#3b3550]">{post.caption}</p>
       )}
 
-      <div className="flex items-center justify-between px-3 pb-3 pt-2">
-        {canRate ? (
-          <form
-            action={ratePostAction}
-            aria-label="Valorar la publicación"
-            className="flex items-center"
-          >
-            <input type="hidden" name="postId" value={post.id} />
-            <span className="mr-1 text-[10px] font-extrabold uppercase tracking-wide text-[#a49db8]">
-              Puntuar
-            </span>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                type="submit"
-                name="stars"
-                value={n}
-                aria-label={`${n} estrella${n === 1 ? "" : "s"}`}
-                className={`rounded-full px-1.5 text-2xl leading-none transition hover:scale-110 ${
-                  mine >= n ? "text-[#f2b84b]" : "text-[#e6e1ee] hover:text-[#f7d9a0]"
-                }`}
-              >
-                ★
-              </button>
-            ))}
-          </form>
-        ) : isAuthor ? (
-          <span className="px-2 text-xs font-semibold text-[#a49db8]">Tu publicación</span>
-        ) : (
-          <Link href="/login" className="px-2 text-xs font-semibold text-[#a49db8] hover:text-[#3b3550]">
-            Entra para calificar
-          </Link>
-        )}
+      {post.place && (
+        <section className="mx-4 mt-3 rounded-[20px] bg-[#eef5fa] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#6b8295]">
+                Lugar de esta publicación
+              </p>
+              <h2 className="mt-1 text-base font-extrabold text-[#2f5c80]">{post.place.name}</h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-[#456d8c]">
+                {post.place.displayName}
+              </p>
+            </div>
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${post.place.latitude}&mlon=${post.place.longitude}#map=17/${post.place.latitude}/${post.place.longitude}`}
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 rounded-full bg-white px-3 py-2 text-xs font-bold text-[#3b6686]"
+            >
+              Ver mapa
+            </a>
+          </div>
+          <p className="mt-2 text-[10px] text-[#6b8295]">
+            Esta calificación es del lugar, no modifica la reputación del autor.
+          </p>
+          {canComment ? (
+            <PlaceRatingForm
+              placeId={post.place.id}
+              initialStars={post.place.myStars ?? 0}
+              avgStars={post.place.avgStars}
+              ratingCount={post.place.ratingCount}
+            />
+          ) : (
+            <div className="mt-3 border-t border-[#e7eff6] pt-3">
+              <p className="text-sm font-extrabold text-[#3b6686]">
+                {post.place.avgStars !== null
+                  ? `★ ${post.place.avgStars.toFixed(1)} / 5`
+                  : "Aún sin calificaciones"}
+                {post.place.ratingCount > 0 && (
+                  <span className="ml-1 text-xs font-semibold">
+                    · {post.place.ratingCount} calificaciones
+                  </span>
+                )}
+              </p>
+              <Link href="/login" className="mt-1 inline-block text-xs font-semibold text-[#456d8c]">
+                Entra para calificar este lugar
+              </Link>
+            </div>
+          )}
+          <p className="mt-2 text-[10px] text-[#6b8295]">Datos de mapa © OpenStreetMap</p>
+        </section>
+      )}
 
-        <span className="pr-1 text-xs font-semibold text-[#a49db8]">
-          {post.avgStars !== null ? `${post.avgStars.toFixed(1)} · ${post.ratingCount}` : "sin votos"}
-        </span>
+      <div className="border-t border-[#f3eef6] px-4 py-3">
+        {canRate ? (
+          <PostRatingForm
+            postId={post.id}
+            initialStars={post.myStars ?? 0}
+            avgStars={post.avgStars}
+            ratingCount={post.ratingCount}
+          />
+        ) : isAuthor ? (
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#a49db8]">
+            <span>Tu publicación</span>
+            <RatingSummary avgStars={post.avgStars} ratingCount={post.ratingCount} />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/login" className="text-xs font-semibold text-[#6b6480]">
+              Entra para calificar
+            </Link>
+            <RatingSummary avgStars={post.avgStars} ratingCount={post.ratingCount} />
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2 border-t border-[#f3eef6] px-4 py-3">
-        {canRate ? (
-          <form action={togglePostStarAction}>
-            <input type="hidden" name="postId" value={post.id} />
-            <button
-              type="submit"
-              aria-pressed={post.isStarred}
-              aria-label={
-                post.isStarred
-                  ? `Quitar estrella. ${post.starCount} estrellas`
-                  : `Dar estrella. ${post.starCount} estrellas`
-              }
-              className={`rounded-full px-3 py-2 text-sm font-extrabold transition ${
-                post.isStarred
-                  ? "bg-[#fbe3a6] text-[#7a5715]"
-                  : "text-[#6b6480] hover:bg-[#faf7fb]"
-              }`}
-            >
-              {post.isStarred ? "★ Te gusta" : "☆ Dar estrella"}{" "}
-              <span className="tabular-nums">({post.starCount})</span>
-            </button>
-          </form>
-        ) : isAuthor ? (
-          <span className="px-3 py-2 text-xs font-semibold text-[#a49db8]">Tu publicación</span>
-        ) : (
-          <Link href="/login" className="px-3 py-2 text-xs font-semibold text-[#6b6480]">
-            Entra para reaccionar
-          </Link>
-        )}
-
         <a
           href={`#comments-${post.id}`}
           className="rounded-full px-3 py-2 text-sm font-bold text-[#6b6480] hover:bg-[#faf7fb]"
@@ -188,5 +202,21 @@ export function PostCard({
         )}
       </section>
     </article>
+  );
+}
+
+function RatingSummary({
+  avgStars,
+  ratingCount,
+}: {
+  avgStars: number | null;
+  ratingCount: number;
+}) {
+  return (
+    <span className="text-xs font-semibold text-[#a49db8]">
+      {avgStars !== null
+        ? `Promedio ${avgStars.toFixed(1)} / 5 · ${ratingCount} calificaciones`
+        : "Aún sin calificaciones"}
+    </span>
   );
 }

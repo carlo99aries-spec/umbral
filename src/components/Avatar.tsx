@@ -1,23 +1,23 @@
 import { initials } from "@/lib/format";
+import Image from "next/image";
 
-/**
- * Pastel avatar: hue drives a soft two-stop gradient, initials in deep ink.
- * Matches the mockup's rounded, low-contrast portraits.
- */
+/** Shows the uploaded profile image or initials on the user's selected hue. */
 export function Avatar({
   name,
   hue,
+  imageUrl,
   size = 40,
   ring = false,
 }: {
   name: string;
   hue: number;
+  imageUrl?: string | null;
   size?: number;
   ring?: boolean;
 }) {
   return (
     <div
-      className={`shrink-0 grid place-items-center rounded-full font-extrabold select-none ${
+      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full font-extrabold select-none ${
         ring ? "ring-4 ring-white" : ""
       }`}
       style={{
@@ -30,7 +30,18 @@ export function Avatar({
       }}
       aria-hidden="true"
     >
-      {initials(name) || "?"}
+      {imageUrl ? (
+        <Image
+          src={imageUrl}
+          alt=""
+          width={size}
+          height={size}
+          unoptimized
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : (
+        initials(name) || "?"
+      )}
     </div>
   );
 }

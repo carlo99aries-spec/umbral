@@ -21,6 +21,8 @@ model User {
   passwordHash String
   bio          String   @default("")
   avatarHue    Int      @default(210)
+  avatarUrl    String?
+  coverUrl     String?
   isAdmin      Boolean  @default(false)
   suspended    Boolean  @default(false)
   createdAt    DateTime @default(now())
@@ -34,8 +36,8 @@ model User {
   reportsAgainst  Report[]           @relation("ReportsAgainst")
   posts           Post[]             @relation("Posts")
   postRatings     PostRating[]       @relation("PostRatingsGiven")
-  postLikes       PostLike[]         @relation("PostLikesGiven")
   postComments    PostComment[]      @relation("PostCommentsGiven")
+  placeRatings    PlaceRating[]      @relation("PlaceRatingsGiven")
 
   @@index([handle])
 }
@@ -53,17 +55,17 @@ model Session {
 }
 
 model Rating {
-  id        String   @id @default(cuid())
-  raterId   String
-  subjectId String
-  stars     Int
-  note      String   @default("")
+  id         String   @id @default(cuid())
+  raterId    String
+  subjectId  String
+  stars      Int
+  note       String   @default("")
   // Snapshot of the rater's own score at the moment of rating.
   // This is what makes influence asymmetric.
   raterScore Float
   // Precomputed multiplier applied to this rating (rater weight x reciprocity).
   weight     Float
-  reciprocal Boolean @default(false)
+  reciprocal Boolean  @default(false)
   createdAt  DateTime @default(now())
 
   rater   User @relation("GivenRatings", fields: [raterId], references: [id], onDelete: Cascade)
@@ -104,27 +106,26 @@ model Report {
   @@index([subjectId])
 }
 
-/// A post in the feed.
-///
-/// Stars on a post are deliberately NOT part of the author's reputation score.
-/// Reputation comes only from verified 1:1 interactions (interaction codes).
-/// A feed you can farm with likes would destroy the whole anti-collusion design;
-/// this keeps two distinct numbers: reputacion (conducta) y aura (contenido).
+/// Post and place stars are content signals, not the author's reputation.
+/// A person's reputation comes only from rated 1:1 interactions.
 model Post {
   id        String   @id @default(cuid())
   authorId  String
   caption   String   @default("")
   imageUrl  String?
+  videoUrl  String?
+  placeId   String?
   hue       Int      @default(28)
   createdAt DateTime @default(now())
 
-  author  User         @relation("Posts", fields: [authorId], references: [id], onDelete: Cascade)
-  ratings PostRating[]
-  likes   PostLike[]
+  author   User          @relation("Posts", fields: [authorId], references: [id], onDelete: Cascade)
+  ratings  PostRating[]
   comments PostComment[]
+  place    Place?        @relation(fields: [placeId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
   @@index([authorId])
+  @@index([placeId])
 }
 
 model PostRating {
@@ -141,19 +142,6 @@ model PostRating {
   @@index([postId])
 }
 
-model PostLike {
-  id        String   @id @default(cuid())
-  postId    String
-  userId    String
-  createdAt DateTime @default(now())
-
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user User @relation("PostLikesGiven", fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([postId, userId])
-  @@index([postId])
-}
-
 model PostComment {
   id        String   @id @default(cuid())
   postId    String
@@ -165,4 +153,31 @@ model PostComment {
   user User @relation("PostCommentsGiven", fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([postId, createdAt])
+}
+
+model Place {
+  id          String   @id @default(cuid())
+  osmId       String   @unique
+  name        String
+  displayName String
+  latitude    Float
+  longitude   Float
+  createdAt   DateTime @default(now())
+
+  posts   Post[]
+  ratings PlaceRating[]
+}
+
+model PlaceRating {
+  id        String   @id @default(cuid())
+  placeId   String
+  raterId   String
+  stars     Int
+  createdAt DateTime @default(now())
+
+  place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  rater User  @relation("PlaceRatingsGiven", fields: [raterId], references: [id], onDelete: Cascade)
+
+  @@unique([placeId, raterId])
+  @@index([placeId])
 }

@@ -87,6 +87,8 @@ export default async function SettingsPage() {
           displayName={user.displayName}
           bio={user.bio}
           avatarHue={user.avatarHue}
+          avatarUrl={user.avatarUrl}
+          coverUrl={user.coverUrl}
         />
       </section>
 

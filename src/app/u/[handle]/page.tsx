@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import Image from "next/image";
 import { loadProfile } from "@/lib/profile";
 import { getCurrentUser } from "@/lib/auth";
 import { Avatar } from "@/components/Avatar";
@@ -51,9 +52,29 @@ export default async function ProfilePage({
       )}
 
       {/* ------------------------------------------------------ identidad */}
-      <section className="panel p-5">
+      <section className="panel overflow-hidden p-5">
+        <div className="-mx-5 -mt-5 mb-4">
+          <div className="relative h-32 overflow-hidden bg-gradient-to-r from-[#cfe8f5] via-[#3f7fd9] to-[#8b7cf6]">
+            {user.coverUrl && (
+              <Image
+                src={user.coverUrl}
+                alt=""
+                fill
+                unoptimized
+                sizes="(max-width: 560px) 100vw, 560px"
+                className="object-cover"
+              />
+            )}
+          </div>
+        </div>
         <div className="flex items-center gap-4">
-          <Avatar name={user.displayName} hue={user.avatarHue} size={64} ring />
+          <Avatar
+            name={user.displayName}
+            hue={user.avatarHue}
+            imageUrl={user.avatarUrl}
+            size={64}
+            ring
+          />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-extrabold text-[#3b3550]">{user.displayName}</h1>
             <p className="text-sm font-semibold text-[#a49db8]">@{user.handle}</p>

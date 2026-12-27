@@ -88,6 +88,26 @@ const profileSchema = z.object({
     .int("Color inválido")
     .min(0, "Color inválido")
     .max(359, "Color inválido"),
+  avatarUrl: z
+    .string()
+    .max(64)
+    .refine(
+      (value) =>
+        value === "" ||
+        /^\/uploads\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:jpg|png|webp|gif)$/i.test(value),
+      "Foto de perfil inválida",
+    )
+    .transform((value) => value || null),
+  coverUrl: z
+    .string()
+    .max(64)
+    .refine(
+      (value) =>
+        value === "" ||
+        /^\/uploads\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:jpg|png|webp|gif)$/i.test(value),
+      "Foto de portada inválida",
+    )
+    .transform((value) => value || null),
 });
 
 /**
@@ -107,17 +127,19 @@ export async function updateProfileAction(
     displayName: formData.get("displayName"),
     bio: formData.get("bio") ?? "",
     avatarHue: formData.get("avatarHue") ?? 210,
+    avatarUrl: formData.get("avatarUrl") ?? "",
+    coverUrl: formData.get("coverUrl") ?? "",
   });
 
   if (!parsed.success) {
     return { error: parsed.error.errors[0]?.message ?? "Datos inválidos" };
   }
 
-  const { displayName, bio, avatarHue } = parsed.data;
+  const { displayName, bio, avatarHue, avatarUrl, coverUrl } = parsed.data;
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { displayName, bio, avatarHue },
+    data: { displayName, bio, avatarHue, avatarUrl, coverUrl },
   });
 
   revalidatePath("/settings");
@@ -304,33 +326,48 @@ export async function ratePostAction(formData: FormData): Promise<void> {
   revalidatePath(`/u/${post.author.handle}`);
 }
 
-/** Toggle a star reaction on a post. It does not affect reputation or aura. */
-export async function togglePostStarAction(formData: FormData): Promise<void> {
+export async function ratePlaceAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const postId = String(formData.get("postId") ?? "");
-  const post = await prisma.post.findUnique({
-    where: { id: postId },
-    select: { authorId: true, author: { select: { handle: true } } },
-  });
-  if (!post) throw new Error("Publicación no encontrada");
-  if (post.authorId === user.id) throw new Error("No puedes dar estrella a tu propia publicación");
-
-  await prisma.$transaction(async (tx) => {
-    const existing = await tx.postLike.findUnique({
-      where: { postId_userId: { postId, userId: user.id } },
+  const parsed = z
+    .object({
+      placeId: z.string().min(1),
+      stars: z.coerce.number().int().min(1).max(5),
+    })
+    .safeParse({
+      placeId: formData.get("placeId"),
+      stars: formData.get("stars"),
     });
 
-    if (existing) {
-      await tx.postLike.delete({ where: { id: existing.id } });
-    } else {
-      await tx.postLike.create({ data: { postId, userId: user.id } });
-    }
+  if (!parsed.success) {
+    return { error: parsed.error.errors[0]?.message ?? "Calificación del lugar inválida" };
+  }
+
+  const place = await prisma.place.findUnique({
+    where: { id: parsed.data.placeId },
+    select: { id: true },
+  });
+  if (!place) return { error: "No encontramos este lugar" };
+
+  await prisma.placeRating.upsert({
+    where: { placeId_raterId: { placeId: place.id, raterId: user.id } },
+    update: { stars: parsed.data.stars },
+    create: { placeId: place.id, raterId: user.id, stars: parsed.data.stars },
   });
 
+  const posts = await prisma.post.findMany({
+    where: { placeId: place.id },
+    select: { author: { select: { handle: true } } },
+  });
   revalidatePath("/");
-  revalidatePath(`/u/${post.author.handle}`);
+  for (const handle of new Set(posts.map((post) => post.author.handle))) {
+    revalidatePath(`/u/${handle}`);
+  }
+  return { success: "Calificación del lugar guardada" };
 }
 
 export async function createPostCommentAction(
@@ -373,27 +410,135 @@ export async function createPostCommentAction(
   return { success: "Comentario publicado" };
 }
 
-/** Publish a post. Text required; image URL optional (no upload pipeline yet). */
-export async function createPostAction(formData: FormData): Promise<void> {
+const postMediaUrl = z
+  .string()
+  .trim()
+  .max(2048, "El enlace es demasiado largo")
+  .refine(
+    (url) =>
+      url === "" ||
+      /^\/uploads\/[a-f0-9-]+\.(jpg|png|webp|gif|mp4|webm)$/i.test(url) ||
+      /^https?:\/\/\S+$/i.test(url),
+    "Usa un enlace HTTP(S) válido o un archivo subido",
+  );
+
+const createPostSchema = z
+  .object({
+    caption: z.string().trim().max(280, "El texto no puede superar 280 caracteres"),
+    imageUrl: postMediaUrl,
+    videoUrl: postMediaUrl,
+    placeOsmId: z.string().trim().max(100),
+    placeName: z.string().trim().max(200),
+    placeDisplayName: z.string().trim().max(500),
+    placeLatitude: z.string(),
+    placeLongitude: z.string(),
+  })
+  .superRefine((data, context) => {
+    if (data.imageUrl && data.videoUrl) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Adjunta una imagen o un video, no ambos en la misma publicación",
+        path: ["imageUrl"],
+      });
+    }
+
+    if (!data.caption && !data.imageUrl && !data.videoUrl && !data.placeOsmId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Escribe algo, adjunta un medio o agrega una ubicación",
+        path: ["caption"],
+      });
+    }
+
+    const hasPlaceDetails =
+      data.placeName !== "" ||
+      data.placeDisplayName !== "" ||
+      data.placeLatitude !== "" ||
+      data.placeLongitude !== "";
+
+    if (data.placeOsmId) {
+      const latitude = Number(data.placeLatitude);
+      const longitude = Number(data.placeLongitude);
+      if (
+        !/^(node|way|relation):\d+$/.test(data.placeOsmId) ||
+        !data.placeName ||
+        !data.placeDisplayName ||
+        !Number.isFinite(latitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        !Number.isFinite(longitude) ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Selecciona una ubicación válida de los resultados",
+          path: ["placeOsmId"],
+        });
+      }
+    } else if (hasPlaceDetails) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vuelve a seleccionar la ubicación de la lista",
+        path: ["placeOsmId"],
+      });
+    }
+  });
+
+/** Publish text, one optional media file, and one optional OpenStreetMap place. */
+export async function createPostAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const caption = String(formData.get("caption") ?? "").trim().slice(0, 280);
-  const rawUrl = String(formData.get("imageUrl") ?? "").trim().slice(0, 500);
-  const imageUrl = /^https?:\/\//.test(rawUrl) ? rawUrl : null;
+  const parsed = createPostSchema.safeParse({
+    caption: formData.get("caption") ?? "",
+    imageUrl: formData.get("imageUrl") ?? "",
+    videoUrl: formData.get("videoUrl") ?? "",
+    placeOsmId: formData.get("placeOsmId") ?? "",
+    placeName: formData.get("placeName") ?? "",
+    placeDisplayName: formData.get("placeDisplayName") ?? "",
+    placeLatitude: formData.get("placeLatitude") ?? "",
+    placeLongitude: formData.get("placeLongitude") ?? "",
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.errors[0]?.message ?? "La publicación tiene datos inválidos" };
+  }
 
-  if (!caption && !imageUrl) return;
+  await prisma.$transaction(async (tx) => {
+    let placeId: string | undefined;
+    if (parsed.data.placeOsmId) {
+      const place = await tx.place.upsert({
+        where: { osmId: parsed.data.placeOsmId },
+        update: {},
+        create: {
+          osmId: parsed.data.placeOsmId,
+          name: parsed.data.placeName,
+          displayName: parsed.data.placeDisplayName,
+          latitude: Number(parsed.data.placeLatitude),
+          longitude: Number(parsed.data.placeLongitude),
+        },
+      });
+      placeId = place.id;
+    }
 
-  await prisma.post.create({
-    data: {
-      authorId: user.id,
-      caption,
-      imageUrl,
-      hue: crypto.randomInt(0, 360),
-    },
+    await tx.post.create({
+      data: {
+        authorId: user.id,
+        caption: parsed.data.caption,
+        imageUrl: parsed.data.imageUrl || null,
+        videoUrl: parsed.data.videoUrl || null,
+        placeId,
+        hue: crypto.randomInt(0, 360),
+      },
+    });
   });
 
   revalidatePath("/");
+  revalidatePath(`/u/${user.handle}`);
+  return { success: "Publicación compartida" };
 }
 
 /** Pull the code out of a pasted link or a bare code. */

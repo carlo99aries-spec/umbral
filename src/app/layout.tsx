@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fdf1ec",
+  themeColor: "#3f7fd9",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -40,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen">
         <ServiceWorker />
 
-        <header className="sticky top-0 z-50 bg-[#fdf1ec]/85 backdrop-blur-md">
+        <header className="sticky top-0 z-50 border-b border-white/40 bg-white/30 backdrop-blur-2xl">
           <nav className="mx-auto flex h-16 max-w-[560px] items-center justify-between px-4">
             <Link href="/" className="flex items-center gap-2">
               <span className="grid h-9 w-9 place-items-center rounded-2xl bg-gradient-to-br from-[#f7d3dd] to-[#d6e8f7] text-lg font-extrabold text-[#3b3550] shadow-[0_4px_12px_rgba(59,53,80,.12)]">
@@ -59,7 +59,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     Ajustes
                   </Link>
                   <Link href={`/u/${user.handle}`} className="ml-1">
-                    <Avatar name={user.displayName} hue={user.avatarHue} size={32} ring />
+                    <Avatar
+                      name={user.displayName}
+                      hue={user.avatarHue}
+                      imageUrl={user.avatarUrl}
+                      size={32}
+                      ring
+                    />
                   </Link>
                   <LogoutButton className="ml-2 rounded-full px-2 py-1 text-[#a49db8] hover:text-[#3b3550]" />
                 </>
@@ -85,7 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <BottomNav />
 
         <footer className="mx-auto max-w-[560px] px-4 pb-10">
-          <p className="text-center text-[11px] leading-relaxed text-[#a49db8]">
+          <p className="text-center text-[11px] leading-relaxed text-[#153e5e]">
             Umbral es software libre (AGPL-3.0) y una crítica, no un servicio de crédito social.{" "}
             <Link href="/about" className="underline underline-offset-2 hover:text-[#6b6480]">
               Por qué existe

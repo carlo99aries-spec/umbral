@@ -52,7 +52,13 @@ export default async function RatePage({ params }: { params: Promise<{ code: str
     <div className="pt-2">
       <div className="panel p-6">
         <div className="flex items-center gap-3 border-b border-[#f3eef6] pb-4">
-          <Avatar name={token.issuer.displayName} hue={token.issuer.avatarHue} size={48} ring />
+          <Avatar
+            name={token.issuer.displayName}
+            hue={token.issuer.avatarHue}
+            imageUrl={token.issuer.avatarUrl}
+            size={48}
+            ring
+          />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-extrabold text-[#3b3550]">
               {token.issuer.displayName}

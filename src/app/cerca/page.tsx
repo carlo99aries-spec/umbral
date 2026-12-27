@@ -64,7 +64,12 @@ export default async function NearbyPage() {
         {rows.map(({ person, score, tier }) => (
           <div key={person.id} className="panel flex items-center gap-3 p-3.5">
             <Link href={`/u/${person.handle}`}>
-              <Avatar name={person.displayName} hue={person.avatarHue} size={44} />
+              <Avatar
+                name={person.displayName}
+                hue={person.avatarHue}
+                imageUrl={person.avatarUrl}
+                size={44}
+              />
             </Link>
             <div className="min-w-0 flex-1">
               <Link

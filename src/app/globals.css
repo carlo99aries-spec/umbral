@@ -1,66 +1,48 @@
 @import "tailwindcss";
 
-/*
- * Paleta tomada del diseño de Carlos (pastel de la serie):
- * crema #FDF1EC · rosa #F7D3DD · menta #CDEBE0 · celeste #D6E8F7
- * texto #3B3550 · dorado de estrellas #F2B84B · coral #E8836B
- * Tipografía: Nunito (redondeada).
- */
 :root {
   color-scheme: light;
-  --cream: #fdf1ec;
-  --cream-2: #faf9f5;
+  --cream: #cfe8f5;
   --pink: #f7d3dd;
   --mint: #cdebe0;
   --sky: #d6e8f7;
   --peach: #fbe3a6;
-  --ink: #3b3550;
-  --muted: #6b6480;
+  --ink: #06263a;
+  --muted: #35566d;
   --gold: #f2b84b;
   --gold-dark: #b9852b;
-  --coral: #e8836b;
-  --card: #ffffff;
+  --coral: #35bdf2;
 }
 
 html,
 body {
+  min-height: 100%;
   background-color: var(--cream);
   color: var(--ink);
 }
 
 body {
+  min-height: 100vh;
+  background: linear-gradient(160deg, #cfe8f5, #3f7fd9 50%, #8b7cf6) fixed;
   font-family: "Nunito", ui-rounded, "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Soft pastel wash behind everything, like the mockup's cream canvas. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(38rem 26rem at 12% -8%, rgba(247, 211, 221, 0.55), transparent 70%),
-    radial-gradient(34rem 24rem at 96% 4%, rgba(214, 232, 247, 0.55), transparent 70%),
-    radial-gradient(30rem 22rem at 50% 108%, rgba(205, 235, 224, 0.5), transparent 70%);
-}
-
 .panel,
 .card {
-  background-color: var(--card);
-  border-radius: 24px;
-  box-shadow:
-    0 10px 30px rgba(59, 53, 80, 0.07),
-    0 1px 2px rgba(59, 53, 80, 0.05);
+  background: rgba(255, 255, 255, 0.68);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 28px;
+  box-shadow: 0 12px 32px rgba(20, 40, 100, 0.18);
 }
 
 .hairline {
-  border-color: rgba(59, 53, 80, 0.08);
+  border-color: rgba(6, 38, 58, 0.12);
 }
 
-/* The number is the product. Give it presence, softened for the pastel world. */
 .score-display {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
@@ -79,11 +61,10 @@ body::before {
   border-radius: 999px;
 }
 
-/* Inputs: white, rounded, no hard borders. */
 .field {
   width: 100%;
   border-radius: 16px;
-  border: 1.5px solid rgba(59, 53, 80, 0.1);
+  border: 1.5px solid rgba(6, 38, 58, 0.14);
   background: #fff;
   padding: 0.7rem 0.9rem;
   font-size: 0.9rem;
@@ -92,24 +73,24 @@ body::before {
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 .field:focus {
-  border-color: var(--coral);
-  box-shadow: 0 0 0 4px rgba(232, 131, 107, 0.14);
+  border-color: #35bdf2;
+  box-shadow: 0 0 0 4px rgba(53, 189, 242, 0.2);
 }
 .field::placeholder {
-  color: rgba(107, 100, 128, 0.65);
+  color: rgba(6, 38, 58, 0.55);
 }
 
 .btn-primary {
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--coral), #f09a7f);
-  color: #fff;
+  background: #35bdf2;
+  color: #06263a;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(232, 131, 107, 0.32);
+  box-shadow: 0 6px 16px rgba(20, 40, 100, 0.2);
   transition: transform 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
 }
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 22px rgba(232, 131, 107, 0.38);
+  box-shadow: 0 10px 22px rgba(20, 40, 100, 0.28);
 }
 .btn-primary:disabled {
   opacity: 0.45;
@@ -119,13 +100,13 @@ body::before {
 
 .btn-ghost {
   border-radius: 999px;
-  border: 1.5px solid rgba(59, 53, 80, 0.12);
+  border: 1.5px solid rgba(6, 38, 58, 0.16);
   color: var(--ink);
   font-weight: 600;
   transition: border-color 120ms ease, background 120ms ease;
 }
 .btn-ghost:hover {
-  border-color: rgba(59, 53, 80, 0.28);
+  border-color: rgba(6, 38, 58, 0.3);
   background: rgba(255, 255, 255, 0.6);
 }
 
