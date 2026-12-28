@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Umbral</string>
+    <string name="nfc_service_description">Comparte un código Umbral de un solo uso con permiso de su titular.</string>
+    <string name="nfc_aid_description">Código temporal de interacción Umbral</string>
+</resources>

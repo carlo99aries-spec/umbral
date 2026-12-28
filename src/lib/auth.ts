@@ -73,6 +73,8 @@ export type PublicUser = {
   displayName: string;
   bio: string;
   avatarHue: number;
+  avatarUrl: string | null;
+  coverUrl: string | null;
   createdAt: Date;
 };
 
@@ -83,6 +85,8 @@ export function toPublicUser(user: User): PublicUser {
     displayName: user.displayName,
     bio: user.bio,
     avatarHue: user.avatarHue,
+    avatarUrl: user.avatarUrl,
+    coverUrl: user.coverUrl,
     createdAt: user.createdAt,
   };
 }

@@ -37,6 +37,7 @@ These are documented, not hypothetical:
 | Harm | Mitigation shipped | Where |
 |---|---|---|
 | Harassment / brigading | One rating per person per 30 days; you must be given a single-use code by the target | `src/lib/actions.ts` |
+| In-person NFC rating | The target explicitly activates a one-use code; scanning only reveals the profile, and the rater must choose and submit stars | `android/app/src/main/java/com/umbral/app/nfc/` |
 | Collusion / farms | Reciprocal 5★ pairs within 24 h carry 0.35× weight and are flagged in the UI | `src/lib/reputation.ts` |
 | Punishing newcomers | Bayesian prior (3.50, weight 3.0) prevents single votes from defining an account | `REPUTATION_CONFIG` |
 | Permanent records | Ratings decay with a 90-day half-life and vanish after 2 years | `timeDecay()` |
@@ -55,7 +56,7 @@ Not fixed, and worth saying plainly:
 ## 5. Data
 
 - Stored: handle, display name, email, bcrypt password hash, bio, ratings (stars, weights, timestamps), interaction codes, reports.
-- **Not** stored: geolocation, contacts, device fingerprints, advertising identifiers, IP addresses beyond what the server logs by default.
+- **Not** stored: raw device geolocation, contacts, device fingerprints, advertising identifiers, IP addresses beyond what the server logs by default. If a person explicitly requests a one-time nearby-place lookup, that location reading is sent to OpenStreetMap/Nominatim and is not continuously tracked. Only a place the person selects and publishes is stored, including the map coordinates supplied by OpenStreetMap.
 - Private rating notes are **not** shown publicly; they exist for moderation only.
 - Raters are anonymous to the rated person and in the public API.
 - Deletion: deleting an account cascades to its sessions and the ratings it received. Ratings it *gave* are anonymised by cascade. There is no "soft delete" that keeps the score alive.

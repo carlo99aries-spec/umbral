@@ -1,20 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { allowOpenStreetMapRequest, mapNominatimPlace, nominatimPlaceSchema } from "@/lib/places";
 
 const RESULT_LIMIT = 5;
-const MIN_REQUEST_INTERVAL_MS = 1_000;
-
-let lastRequestAt = 0;
-
-const nominatimResultSchema = z.object({
-  osm_type: z.string(),
-  osm_id: z.number(),
-  name: z.string().nullable().optional(),
-  display_name: z.string(),
-  lat: z.string(),
-  lon: z.string(),
-});
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -27,14 +16,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Escribe entre 3 y 120 caracteres" }, { status: 400 });
   }
 
-  if (Date.now() - lastRequestAt < MIN_REQUEST_INTERVAL_MS) {
+  if (!allowOpenStreetMapRequest()) {
     return NextResponse.json(
       { error: "Espera un momento antes de buscar otra ubicación" },
       { status: 429 },
     );
   }
-  lastRequestAt = Date.now();
-
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("q", query);
   url.searchParams.set("format", "jsonv2");
@@ -56,35 +43,15 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "El buscador de lugares no está disponible" }, { status: 502 });
     }
 
-    const result = z.array(nominatimResultSchema).safeParse(await response.json());
+    const result = z.array(nominatimPlaceSchema).safeParse(await response.json());
     if (!result.success) {
       console.error("OpenStreetMap returned an unexpected place search response", result.error);
       return NextResponse.json({ error: "No se pudieron leer los resultados de lugares" }, { status: 502 });
     }
 
     const places = result.data.flatMap((place) => {
-      const latitude = Number(place.lat);
-      const longitude = Number(place.lon);
-      if (
-        !place.osm_type ||
-        !place.display_name ||
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude) ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
-      ) {
-        return [];
-      }
-
-      return [{
-        osmId: `${place.osm_type}:${place.osm_id}`,
-        name: place.name?.trim() || place.display_name.split(",")[0],
-        displayName: place.display_name,
-        latitude,
-        longitude,
-      }];
+      const mapped = mapNominatimPlace(place);
+      return mapped ? [mapped] : [];
     });
 
     return NextResponse.json({ places });

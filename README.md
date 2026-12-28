@@ -66,6 +66,7 @@ No code, no rating. You cannot be rated by someone you never met — at least no
 - Public profiles with computed score, tier, confidence and next-tier progress
 - Profile posts with 1–5 star ratings, comments and shareable links
 - Image/video posts and location check-ins with a separate place rating average
+- Optional one-time browser location lookup; the person confirms the suggested place before sharing
 - Post and place ratings are separate from a person's reputation score
 - Interaction-code rating flow with single-use/expiry enforcement
 - Anonymised rating history with per-vote weight and reciprocity flags
@@ -90,6 +91,17 @@ Open <http://localhost:3000>. Demo accounts are seeded with password `umbral-dem
 (`@lacie`, `@naomi`, `@chester`, `@ryan`, `@susan`, `@greg`, `@karen`, `@paul`).
 Local media uploads, including profile and cover images, are for development only; use persistent object storage before deploying.
 Place search uses OpenStreetMap/Nominatim and observes its public-service rate limit.
+If a person explicitly taps “Use my current location” and grants browser permission, Umbral sends
+that one location reading to Nominatim to find a nearby place. It is not tracked continuously or
+stored as raw device location; only a place the person selects and publishes is saved.
+
+## Android app
+
+The native Kotlin + Jetpack Compose client lives in [`android/`](./android/). It uses the existing
+Next.js server for authentication and feed data; the web app remains available. See
+[`android/README.md`](./android/README.md) for Android Studio setup and emulator configuration.
+The initial client supports login, feed, text/location posts, post/place ratings and comments,
+plus NFC interaction-code sharing. Media upload/playback and profile editing are not implemented yet.
 
 ```bash
 npm test          # reputation engine

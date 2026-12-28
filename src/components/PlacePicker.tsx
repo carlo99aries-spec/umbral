@@ -33,8 +33,12 @@ function isPlace(value: unknown): value is SelectedPlace {
 export function PlacePicker({ selected, onChange }: PlacePickerProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SelectedPlace[]>([]);
+  const [locationCandidate, setLocationCandidate] = useState<SelectedPlace | null>(null);
   const [loading, setLoading] = useState(false);
+  const [findingLocation, setFindingLocation] = useState(false);
   const [error, setError] = useState("");
+  const [locationError, setLocationError] = useState("");
+  const [locationMessage, setLocationMessage] = useState("");
 
   useEffect(() => {
     const term = query.trim();
@@ -91,6 +95,9 @@ export function PlacePicker({ selected, onChange }: PlacePickerProps) {
   function updateQuery(value: string) {
     setQuery(value);
     setError("");
+    setLocationError("");
+    setLocationMessage("");
+    setLocationCandidate(null);
     if (selected) onChange(null);
   }
 
@@ -98,10 +105,110 @@ export function PlacePicker({ selected, onChange }: PlacePickerProps) {
     onChange(place);
     setQuery(place.name);
     setResults([]);
+    setLocationCandidate(null);
+    setLocationError("");
+    setLocationMessage("");
+  }
+
+  function getLocationError(reason: GeolocationPositionError): string {
+    switch (reason.code) {
+      case reason.PERMISSION_DENIED:
+        return "No se concedió permiso para acceder a tu ubicación.";
+      case reason.POSITION_UNAVAILABLE:
+        return "No pudimos determinar tu ubicación. Intenta de nuevo o busca el lugar manualmente.";
+      case reason.TIMEOUT:
+        return "La ubicación tardó demasiado. Intenta de nuevo o busca el lugar manualmente.";
+      default:
+        return "No se pudo obtener tu ubicación. Intenta de nuevo.";
+    }
+  }
+
+  async function findNearbyPlace() {
+    setLocationError("");
+    setLocationMessage("");
+    setError("");
+    setLocationCandidate(null);
+    setResults([]);
+    setQuery("");
+
+    if (!navigator.geolocation) {
+      setLocationError("Este navegador no permite obtener la ubicación. Puedes buscar el lugar manualmente.");
+      return;
+    }
+    if (!window.isSecureContext) {
+      setLocationError("La ubicación requiere una conexión segura (HTTPS). Puedes buscar el lugar manualmente.");
+      return;
+    }
+
+    setFindingLocation(true);
+    setLocationMessage("Solicitando ubicación…");
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        try {
+          const response = await fetch("/api/places/reverse", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+            }),
+          });
+          const payload: unknown = await response.json();
+
+          if (!response.ok) {
+            const message =
+              isRecord(payload) && typeof payload.error === "string"
+                ? payload.error
+                : "No se pudo buscar un lugar cercano";
+            setLocationError(message);
+            setLocationMessage("");
+            return;
+          }
+          const place = isRecord(payload) && isPlace(payload.place) ? payload.place : null;
+          if (!place) {
+            setLocationError("El servidor devolvió una ubicación inválida. Busca el lugar manualmente.");
+            setLocationMessage("");
+            return;
+          }
+
+          setLocationCandidate(place);
+          setLocationMessage("Encontramos un lugar cercano. Confirma que sea el correcto antes de agregarlo.");
+        } catch {
+          setLocationError("No se pudo buscar el lugar cercano. Revisa tu conexión e intenta de nuevo.");
+          setLocationMessage("");
+        } finally {
+          setFindingLocation(false);
+        }
+      },
+      (reason) => {
+        setFindingLocation(false);
+        setLocationMessage("");
+        setLocationError(getLocationError(reason));
+      },
+      { enableHighAccuracy: false, maximumAge: 60_000, timeout: 12_000 },
+    );
   }
 
   return (
     <div className="space-y-2">
+      <button
+        type="button"
+        onClick={findNearbyPlace}
+        disabled={findingLocation || loading}
+        className="btn-ghost w-full px-3 py-2.5 text-sm disabled:opacity-50"
+      >
+        {findingLocation ? "Buscando ubicación…" : "Usar mi ubicación actual"}
+      </button>
+      {locationMessage && (
+        <p role="status" className="text-xs text-[#35566d]">
+          {locationMessage}
+        </p>
+      )}
+      {locationError && (
+        <p role="alert" className="text-xs text-[#8a4552]">
+          {locationError}
+        </p>
+      )}
       <label className="block">
         <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#a49db8]">
           Agregar ubicación
@@ -117,6 +224,25 @@ export function PlacePicker({ selected, onChange }: PlacePickerProps) {
 
       {loading && <p className="text-xs text-[#6b6480]">Buscando lugares…</p>}
       {error && <p className="text-xs text-[#6b6480]">{error}</p>}
+
+      {locationCandidate && (
+        <div className="rounded-2xl border border-white/60 bg-white/55 p-3">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#35566d]">
+            Lugar cercano detectado
+          </p>
+          <p className="mt-1 text-sm font-extrabold text-[#06263a]">{locationCandidate.name}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-[#35566d]">
+            {locationCandidate.displayName}
+          </p>
+          <button
+            type="button"
+            onClick={() => choosePlace(locationCandidate)}
+            className="btn-primary mt-3 px-4 py-2 text-xs"
+          >
+            Seleccionar este lugar
+          </button>
+        </div>
+      )}
 
       {results.length > 0 && (
         <ul className="overflow-hidden rounded-2xl border border-[#f0ecf4] bg-white">
@@ -155,7 +281,8 @@ export function PlacePicker({ selected, onChange }: PlacePickerProps) {
       )}
 
       <p className="text-[10px] leading-relaxed text-[#a49db8]">
-        La búsqueda se envía a OpenStreetMap.{" "}
+        La búsqueda y las coordenadas al usar tu ubicación se envían a OpenStreetMap para encontrar
+        el lugar. Solo se comparte el lugar que selecciones; no hay seguimiento continuo.{" "}
         <a
           href="https://www.openstreetmap.org/copyright"
           target="_blank"

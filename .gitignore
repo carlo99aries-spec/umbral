@@ -11,6 +11,8 @@ next-env.d.ts
 # production
 build/
 dist/
+.gradle/
+local.properties
 
 # local data
 *.db

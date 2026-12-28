@@ -13,8 +13,12 @@ import {
   normalizeHandle,
   verifyPassword,
 } from "./auth";
-import { isReciprocalPair, loadProfile, raterScoreSnapshot } from "./profile";
-import { raterWeight, resolveTier, round } from "./reputation";
+import { loadProfile } from "./profile";
+import {
+  issueInteractionCode,
+  previewInteractionCode,
+  submitInteractionRating,
+} from "./interaction-codes";
 
 export type ActionState = { error?: string; success?: string };
 
@@ -195,36 +199,12 @@ export async function createTokenAction(_prev: ActionState, formData: FormData):
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const profile = await loadProfile(user.handle);
-  const tier = profile
-    ? resolveTier(profile.score.score, profile.score.sampleSize)
-    : resolveTier(3.5, 0);
-
-  const dailyLimit = tier.dailyCodes;
-
-  const since = new Date(Date.now() - 86_400_000);
-  const issuedToday = await prisma.interactionToken.count({
-    where: { issuerId: user.id, createdAt: { gte: since } },
-  });
-
-  if (issuedToday >= dailyLimit) {
-    return { error: `Tu nivel permite ${dailyLimit} código(s) de interacción al día.` };
-  }
-
   const note = String(formData.get("note") ?? "").slice(0, 120);
-  const code = crypto.randomBytes(5).toString("hex");
-
-  await prisma.interactionToken.create({
-    data: {
-      code,
-      issuerId: user.id,
-      note,
-      expiresAt: new Date(Date.now() + 24 * 3_600_000),
-    },
-  });
+  const issued = await issueInteractionCode(user, note);
+  if (!issued.ok) return { error: issued.error };
 
   revalidatePath("/settings");
-  return { success: `/rate/${code}` };
+  return { success: `/rate/${issued.code}` };
 }
 
 const rateSchema = z.object({
@@ -247,51 +227,16 @@ export async function rateAction(_prev: ActionState, formData: FormData): Promis
     return { error: parsed.error.errors[0]?.message ?? "Calificación inválida" };
   }
 
-  const { code, stars, note } = parsed.data;
+  const result = await submitInteractionRating(
+    rater.id,
+    parsed.data.code,
+    parsed.data.stars,
+    parsed.data.note,
+  );
+  if (!result.ok) return { error: result.error };
 
-  const token = await prisma.interactionToken.findUnique({
-    where: { code },
-    include: { issuer: true },
-  });
-
-  if (!token) return { error: "Código inválido" };
-  if (token.usedAt) return { error: "Este código ya se usó" };
-  if (token.expiresAt.getTime() < Date.now()) return { error: "Este código expiró" };
-  if (token.issuerId === rater.id) return { error: "No puedes calificarte a ti mismo" };
-
-  // One rating per subject per 30 days.
-  const recent = await prisma.rating.findFirst({
-    where: {
-      raterId: rater.id,
-      subjectId: token.issuerId,
-      createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) },
-    },
-  });
-  if (recent) return { error: "Ya calificaste a esta persona este mes" };
-
-  const reciprocal = await isReciprocalPair(rater.id, token.issuerId, stars);
-  const raterScore = await raterScoreSnapshot(rater.id);
-
-  await prisma.$transaction([
-    prisma.rating.create({
-      data: {
-        raterId: rater.id,
-        subjectId: token.issuerId,
-        stars,
-        note,
-        raterScore,
-        weight: raterWeight(raterScore) * (reciprocal ? 0.35 : 1),
-        reciprocal,
-      },
-    }),
-    prisma.interactionToken.update({
-      where: { id: token.id },
-      data: { usedAt: new Date(), usedById: rater.id },
-    }),
-  ]);
-
-  revalidatePath(`/u/${token.issuer.handle}`);
-  redirect(`/u/${token.issuer.handle}?rated=1`);
+  revalidatePath(`/u/${result.handle}`);
+  redirect(`/u/${result.handle}?rated=1`);
 }
 
 /**
@@ -541,57 +486,14 @@ export async function createPostAction(
   return { success: "Publicación compartida" };
 }
 
-/** Pull the code out of a pasted link or a bare code. */
-function extractCode(raw: string): string {
-  const trimmed = raw.trim();
-  const match = trimmed.match(/\/rate\/([A-Za-z0-9]+)/);
-  return (match ? match[1] : trimmed).slice(0, 64);
-}
-
-export type TokenPreview =
-  | { ok: true; displayName: string; handle: string; score: number }
-  | { ok: false; error: string };
+export type TokenPreview = Awaited<ReturnType<typeof previewInteractionCode>>;
 
 /** Who is behind a code? Used by the in-person flow before showing stars. */
 export async function previewTokenAction(rawCode: string): Promise<TokenPreview> {
   const me = await getCurrentUser();
   if (!me) return { ok: false, error: "Entra a tu cuenta primero" };
 
-  const code = extractCode(rawCode);
-  if (!code) return { ok: false, error: "Escribe un código" };
-
-  const token = await prisma.interactionToken.findUnique({
-    where: { code },
-    include: { issuer: true },
-  });
-
-  if (!token) return { ok: false, error: "Ese código no existe" };
-  if (token.usedAt) return { ok: false, error: "Ese código ya se usó" };
-  if (token.expiresAt.getTime() < Date.now()) return { ok: false, error: "Ese código expiró" };
-  if (token.issuerId === me.id) return { ok: false, error: "Ese código es tuyo" };
-
-  // Fail here rather than after the stars: being told "no" at the last step
-  // is exactly the kind of small cruelty this app is about, but for a UX bug
-  // it is just bad manners.
-  const recent = await prisma.rating.findFirst({
-    where: {
-      raterId: me.id,
-      subjectId: token.issuerId,
-      createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) },
-    },
-  });
-  if (recent) {
-    return { ok: false, error: "Ya calificaste a esta persona este mes" };
-  }
-
-  const profile = await loadProfile(token.issuer.handle);
-
-  return {
-    ok: true,
-    displayName: token.issuer.displayName,
-    handle: token.issuer.handle,
-    score: profile?.score.score ?? 3.5,
-  };
+  return previewInteractionCode(me.id, rawCode);
 }
 
 /** Issue a code on demand for the in-person flow. Returns the path. */
@@ -603,43 +505,11 @@ export async function quickTokenAction(): Promise<{
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "Entra a tu cuenta primero" };
 
-  const profile = await loadProfile(user.handle);
-  const tier = profile
-    ? resolveTier(profile.score.score, profile.score.sampleSize)
-    : resolveTier(3.5, 0);
-
-  const since = new Date(Date.now() - 86_400_000);
-  const issuedToday = await prisma.interactionToken.count({
-    where: { issuerId: user.id, createdAt: { gte: since } },
-  });
-
-  if (issuedToday >= tier.dailyCodes) {
-    return { ok: false, error: `Tu nivel permite ${tier.dailyCodes} código(s) al día.` };
-  }
-
-  const code = crypto.randomBytes(5).toString("hex");
-  await prisma.interactionToken.create({
-    data: {
-      code,
-      issuerId: user.id,
-      note: "en persona",
-      expiresAt: new Date(Date.now() + 24 * 3_600_000),
-    },
-  });
-
-  return { ok: true, code: `/rate/${code}` };
+  const issued = await issueInteractionCode(user);
+  return issued.ok ? { ok: true, code: `/rate/${issued.code}` } : issued;
 }
 
-export type PersonRatingResult =
-  | {
-      ok: true;
-      displayName: string;
-      handle: string;
-      stars: number;
-      newScore: number;
-      delta: number;
-    }
-  | { ok: false; error: string };
+export type PersonRatingResult = Awaited<ReturnType<typeof submitInteractionRating>>;
 
 /**
  * Rate someone through a code, returning the score movement instead of
@@ -652,69 +522,12 @@ export async function submitPersonRating(
   const me = await getCurrentUser();
   if (!me) return { ok: false, error: "Entra a tu cuenta primero" };
 
-  const code = extractCode(rawCode);
-  const stars = Math.round(Number(starsInput));
-  if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
-    return { ok: false, error: "Elige de 1 a 5 estrellas" };
+  const result = await submitInteractionRating(me.id, rawCode, starsInput);
+  if (result.ok) {
+    revalidatePath(`/u/${result.handle}`);
+    revalidatePath("/alertas");
   }
-
-  const token = await prisma.interactionToken.findUnique({
-    where: { code },
-    include: { issuer: true },
-  });
-
-  if (!token) return { ok: false, error: "Ese código no existe" };
-  if (token.usedAt) return { ok: false, error: "Ese código ya se usó" };
-  if (token.expiresAt.getTime() < Date.now()) return { ok: false, error: "Ese código expiró" };
-  if (token.issuerId === me.id) return { ok: false, error: "No puedes calificarte a ti mismo" };
-
-  const recent = await prisma.rating.findFirst({
-    where: {
-      raterId: me.id,
-      subjectId: token.issuerId,
-      createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) },
-    },
-  });
-  if (recent) {
-    return { ok: false, error: "Ya calificaste a esta persona este mes" };
-  }
-
-  const before = (await loadProfile(token.issuer.handle))?.score.score ?? null;
-
-  const reciprocal = await isReciprocalPair(me.id, token.issuerId, stars);
-  const raterScore = await raterScoreSnapshot(me.id);
-
-  await prisma.$transaction([
-    prisma.rating.create({
-      data: {
-        raterId: me.id,
-        subjectId: token.issuerId,
-        stars,
-        note: "calificación en persona",
-        raterScore,
-        weight: raterWeight(raterScore) * (reciprocal ? 0.35 : 1),
-        reciprocal,
-      },
-    }),
-    prisma.interactionToken.update({
-      where: { id: token.id },
-      data: { usedAt: new Date(), usedById: me.id },
-    }),
-  ]);
-
-  const after = (await loadProfile(token.issuer.handle))?.score.score ?? null;
-
-  revalidatePath(`/u/${token.issuer.handle}`);
-  revalidatePath("/alertas");
-
-  return {
-    ok: true,
-    displayName: token.issuer.displayName,
-    handle: token.issuer.handle,
-    stars,
-    newScore: after ?? 0,
-    delta: before !== null && after !== null ? round(after - before, 2) : 0,
-  };
+  return result;
 }
 
 /** Report a profile. Stored, not auto-actioned. */
